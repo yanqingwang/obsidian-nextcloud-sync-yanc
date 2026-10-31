@@ -147,6 +147,8 @@ export const RENDER_ONLY_ROWS = {
     'networkConcurrency',
     'maxFileSizeMB',
     'excludedFolders',         // list plus an add row with its own folder picker
+    'syncOnlyFolders',         // list plus an add row with its own folder picker
+    'lazyAttachmentFolders',   // list of specs plus an add row (render-only)
     'excludedExtensions',      // comma-separated field; needs a parse/format round-trip
     'autoMergeFileTypes',      // string[] shown comma-joined; needs a parse/format round-trip
   ] as (keyof DavSyncSettings)[],
@@ -591,7 +593,7 @@ function lazyAttachmentGroup(host: SettingDefinitionsHost): SettingDefinitionGro
     {
       name: 'Attachment folders',
       desc: folders.length
-        ? `${folders.length} folder spec(s) configured. A plain name (e.g. "files") matches every directory with that name at any depth; a path (e.g. "attachments/img") matches only that folder; the word @obsidian uses Obsidian\'s own attachment-folder setting.`
+        ? `${folders.length} folder spec(s) configured. A plain name (e.g. "files") matches every directory with that name at any depth; a path (e.g. "attachments/img") matches only that folder; the word @obsidian uses Obsidian's own attachment-folder setting.`
         : 'None — lazy sync has no effect until you add a folder spec below.',
       aliases: ['attachment folder', 'image folder', 'files folder'],
       render: (setting: Setting) => host.renderReadOnly(setting, folders.length ? `${folders.length} spec(s)` : 'None'),

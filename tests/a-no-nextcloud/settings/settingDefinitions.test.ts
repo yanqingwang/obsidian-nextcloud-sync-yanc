@@ -72,16 +72,22 @@ const BASELINE: { heading: string | null; rows: string[] }[] = [
     ],
   },
   // YANC fork adds the two hidden-content toggles (baseline extends upstream's here on purpose).
-  { heading: 'Excluded folders', rows: ['Excluded folders', 'Exclude hidden files', 'Exclude dotfolders', 'Add excluded folder'] },
+  { heading: 'Excluded folders', rows: ['Excluded folders', 'Exclude hidden files', 'Exclude dotfolders', 'Exclude underscore files', 'Exclude underscore folders', 'Add excluded folder'] },
   // YANC fork: extension filter (e.g. "never sync *.js"), a fork-only section.
-  { heading: 'File type exclusions', rows: ['Excluded file types'] },
+  // YANC fork 1.1.8: inverse whitelist — only these folders sync (sits between the two
+  // exclusion sections in the rendered tab).
+  { heading: 'Sync only folders', rows: ['Sync only these folders', 'Add sync-only folder'] },
+  // YANC fork 1.1.8: purge files of excluded types from the SERVER, not just skip them locally.
+  { heading: 'File type exclusions', rows: ['Excluded file types', 'Delete excluded types from server'] },
+  // YANC fork 1.2.x: attachments indexed but downloaded on demand.
+  { heading: 'Lazy attachment sync', rows: ['Lazy sync attachments', 'Attachment folders', 'Add attachment folder'] },
   { heading: 'Config folder (.obsidian)', rows: ['Sync config folder'] },
   { heading: 'Debug', rows: ['Enable logging (troubleshooting)'] },
   { heading: 'Advanced (use with caution)', rows: ['Mass-delete safety limit'] },
   { heading: 'Maintenance', rows: ['Reset vault index', 'Mirror from remote', 'Last session summary'] },
 ];
 
-const STATIC_ROW_COUNT = BASELINE.reduce((n, s) => n + s.rows.length, 0); // 31 (27 upstream + "Test connection" + 2 YANC toggles + Excluded file types)
+const STATIC_ROW_COUNT = BASELINE.reduce((n, s) => n + s.rows.length, 0); // 39 (27 upstream + "Test connection" + 2 YANC toggles + Excluded file types + 2 underscore + purge toggle + 2 sync-only + 3 lazy attachment)
 
 function makeHost(over: Partial<SettingDefinitionsHost> = {}): SettingDefinitionsHost {
   return {
@@ -101,6 +107,10 @@ function makeHost(over: Partial<SettingDefinitionsHost> = {}): SettingDefinition
     pendingLoginUrl: () => null,
     addExcludedFolder: () => undefined,
     removeExcludedFolder: () => undefined,
+    addSyncOnlyFolder: () => undefined,
+    removeSyncOnlyFolder: () => undefined,
+    addLazyAttachmentFolder: () => undefined,
+    removeLazyAttachmentFolder: () => undefined,
     renderAppPassword: () => undefined,
     renderLoginUrl: () => undefined,
     renderNumberSlider: () => undefined,
@@ -108,6 +118,8 @@ function makeHost(over: Partial<SettingDefinitionsHost> = {}): SettingDefinition
     renderNotice: () => undefined,
     renderExtensionList: () => undefined,
     renderAddExcludedFolder: () => undefined,
+    renderAddSyncOnlyFolder: () => undefined,
+    renderAddLazyAttachmentFolder: () => undefined,
     renderExcludedExtensions: () => undefined,
     ...over,
   };

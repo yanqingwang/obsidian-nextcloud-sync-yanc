@@ -147,7 +147,7 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
 
   async addLazyAttachmentFolder(raw: string): Promise<void> {
     const spec = raw.trim();
-    if (!spec) { new Notice('Enter a folder name, vault path, or @obsidian.'); return; }
+    if (!spec) { new Notice('Enter a folder name, vault path, or @Obsidian.'); return; }
     const list = this.plugin.settings.lazyAttachmentFolders ?? [];
     if (list.includes(spec)) { new Notice(`"${spec}" is already in the list.`); return; }
     this.plugin.settings.lazyAttachmentFolders = [...list, spec];
@@ -296,7 +296,7 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
     let input: TextComponent | null = null;
     setting.addText((text) => {
       input = text;
-      text.setPlaceholder('files  |  attachments/img  |  @obsidian');
+      text.setPlaceholder('Files  |  attachments/img  |  @Obsidian');
     });
     setting.addButton((btn) => btn
       .setButtonText('Add')

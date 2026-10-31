@@ -50,7 +50,7 @@ This plugin is still young and some behaviour can be rough around the edges. **P
 
 ---
 
-### What's new in 1.2.3
+### What's new (1.2.3)
 
 - **Fixed: Mirror from remote could delete empty folders that exist on the server** — planning now lists remote folders too, recreates missing folders (including empty ones) shallowest-first, and never removes a folder the server still has.
 - **Fixed: a failed local deletion was counted as deleted** — the mirror now distinguishes deleted/absent/ignored/failed, keeps tracking for failures so the leftover file is not re-uploaded on the next sync, and saves the converged state before it finishes.

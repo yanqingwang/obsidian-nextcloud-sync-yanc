@@ -80,18 +80,21 @@ echo "pre-commit: no secrets detected."
 # <<< public-author-gate <<<
 
 # >>> english-only-content >>>
-# Block staged Japanese/CJK content outside *.ja* files (bypass: git commit --no-verify)
+# Block staged Japanese/CJK content outside *.ja* files and README.md (bypass: git commit --no-verify)
+# Fork note: README.md is deliberately bilingual (an English/Chinese toggle, like every
+# other plugin in this suite), so it is exempted from upstream's English-only policy. Plugin
+# UI strings and CHANGELOG.md stay English/Japanese only.
 # POSIX sh only below (hook runs under /bin/sh): no process substitution, no 'read -d'.
 (
   _ec_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   [ -z "$_ec_root" ] && exit 0
   cd "$_ec_root" || exit 0
   git diff --cached --name-only --diff-filter=ACM | while IFS= read -r _ec_file; do
-    case "$_ec_file" in *.ja*) continue ;; esac
+    case "$_ec_file" in *.ja*|README.md) continue ;; esac
     _ec_bin="$(git diff --cached --numstat -- "$_ec_file" | cut -f1)"
     [ "$_ec_bin" = "-" ] && continue
     if git show ":$_ec_file" 2>/dev/null | grep -qP '[\x{3000}-\x{303f}\x{3040}-\x{30ff}\x{3400}-\x{4dbf}\x{4e00}-\x{9fff}\x{f900}-\x{faff}\x{ff00}-\x{ffef}]'; then
-      echo "pre-commit: Japanese/CJK found in $_ec_file — published files must be English, except *.ja* (bypass: git commit --no-verify)." >&2
+      echo "pre-commit: Japanese/CJK found in $_ec_file — published files must be English, except *.ja* and README.md (bypass: git commit --no-verify)." >&2
       exit 1
     fi
   done
