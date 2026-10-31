@@ -37,7 +37,7 @@ Most "WebDAV sync" plugins treat the server as a dumb file store: they compare m
 
 ---
 
-## 💬 Your feedback shapes this plugin
+### 💬 Your feedback shapes this plugin
 
 This plugin is still young and some behaviour can be rough around the edges. **Please tell me what you run into — it genuinely helps.** Whether something broke, something's missing, or you just have a thought after using it, I'd love to hear from you (impressions especially make my day!):
 
@@ -50,12 +50,12 @@ This plugin is still young and some behaviour can be rough around the edges. **P
 
 ---
 
-## What's new in 1.2.3
+### What's new in 1.2.3
 
 - **Fixed: Mirror from remote could delete empty folders that exist on the server** — planning now lists remote folders too, recreates missing folders (including empty ones) shallowest-first, and never removes a folder the server still has.
 - **Fixed: a failed local deletion was counted as deleted** — the mirror now distinguishes deleted/absent/ignored/failed, keeps tracking for failures so the leftover file is not re-uploaded on the next sync, and saves the converged state before it finishes.
 
-## What's new in 1.2.2
+### What's new in 1.2.2
 
 - **Exclude underscore-prefixed names** — two opt-in toggles in **Settings → Excluded folders** drop `_draft.md`-style files and `_inbox/`-style folders. Both are OFF by default, because underscore names are often real content.
 - **File type exclusions** — a comma-separated extension list (`js, exe, *.dmg`) keeps matching files out of the sync in both directions, with an optional *Delete excluded types from server* cleanup.
@@ -67,7 +67,7 @@ For the full version history of every release, see the **[changelog](CHANGELOG.m
 
 ---
 
-## Why Nextcloud-specific? (vs. generic WebDAV)
+### Why Nextcloud-specific? (vs. generic WebDAV)
 
 | Concern | Generic WebDAV plugin | **Nextcloud Sync** |
 |---------|-----------------------|--------------------|
@@ -85,9 +85,9 @@ If you point it at a non-Nextcloud WebDAV server, it automatically disables the 
 
 ---
 
-## Features
+### Features
 
-### Core sync
+#### Core sync
 - **Bidirectional sync** between Obsidian and Nextcloud.
 - **Hash-based differential sync** — only changed files are transferred (no full rescans), so a 1,000-file Vault settles in seconds.
 - **Atomic writes** — a download interrupted mid-transfer never leaves a half-written or 0-byte file in your Vault.
@@ -109,13 +109,13 @@ If you point it at a non-Nextcloud WebDAV server, it automatically disables the 
 - **Reset the Vault index** *(Settings → Maintenance)* — clear this device's sync tracking index back to its first-install state (behind a confirmation) so the next sync re-scans everything. No Vault or remote files are deleted; use it to recover from inconsistent sync state.
 - **Mirror from remote** *(Settings → Maintenance)* — force this device's vault to exactly match the remote: download everything the remote has and delete local files/folders the remote lacks (honoring your Obsidian trash setting, so removals are recoverable). A confirmation shows how many files will be downloaded and deleted first; unsynced local changes are discarded. It bypasses the mass-delete safety limit (you have explicitly declared the remote authoritative) but aborts without deleting anything if the remote listing can't be fully read. Handy for making a device follow the remote after migrating from another sync tool.
 
-### Conflict safety (never lose content)
+#### Conflict safety (never lose content)
 - **A strategy per file type.** You pick **which extensions are "auto merge files"** (markdown, text and common code extensions by default) and a conflict strategy for each side: an **Auto merge file strategy** and an **Other file strategy** (everything else — images, PDFs, config JSON). Every conflict is always decided — there is no hold/error mode.
 - **Merge** (`reconcile-text` / diff3, the default for auto merge files) integrates edits in different regions, including YAML frontmatter when the two sides changed non-overlapping lines. A text conflict is written as conflict markers; a non-text file is left untouched and flagged (never corrupted with markers).
 - **Deterministic strategies** for anything else: **Latest modified** (keep the newer side — the default for other files), **Biggest size** (keep the larger), **Local wins**, or **Remote wins**. A size/mtime tie is left untouched and re-evaluated on the next sync. Keep Nextcloud version history on so an overwritten side is recoverable; *Compare with remote* lets you resolve any file by hand.
 - **Conflict badge** in the status bar showing the count of unresolved conflicts (clears to normal at zero; pairs well with a `#conflict` tag search).
 
-### Nextcloud power features
+#### Nextcloud power features
 - **Login Flow v2** — set up with a browser approval instead of manually issuing and pasting an app password. Credentials are stored in Obsidian's secret credentials store, **never in plain text** in `data.json`.
 - **Server version history** — for the active note, list every revision the server holds (newest first) and restore any of them atomically, with confirmation. The restored content syncs back cleanly without triggering an infinite conflict loop.
 - **Chunked upload** — large attachments (images, PDFs, audio) above the chunk threshold are split and uploaded resumably; interrupted uploads never publish a partial file, and completion is checksum-verified. A separate absolute `maxFileSizeMB` cap guards memory in **both directions** — oversized files are skipped on upload *and* on download (the download size is taken from the server's PROPFIND, so the body is never fetched).
@@ -123,7 +123,7 @@ If you point it at a non-Nextcloud WebDAV server, it automatically disables the 
 
 ---
 
-## Mobile (iOS / Android)
+### Mobile (iOS / Android)
 
 Mobile is supported, with a few platform-aware differences (desktop behaviour is unchanged):
 
@@ -136,7 +136,7 @@ Mobile is supported, with a few platform-aware differences (desktop behaviour is
 - **Sync and Mirror from remote are two taps.** Obsidian mobile draws no ribbon bar, so a plugin icon never appears in place — but the app republishes every ribbon action under **Open menu** (the last item on the navigation bar), where you'll find **Sync with Nextcloud** and **Mirror from remote**. For one tap instead of two, pin a command to the mobile toolbar: **Settings → Mobile → Manage toolbar options**, scroll to **Add global command**, and add **Sync now**, **Open sync status** or **Mirror from remote**. **Open sync status** opens the dialog holding both actions plus the last session's activity. Mirror from remote always shows its confirmation, with the file counts, before anything is downloaded or deleted.
 - Debug mode (diagnostic log) is available on mobile and does not change syncing.
 
-## Requirements
+### Requirements
 
 - **Obsidian** `1.13.0` or later. Desktop (Electron) and mobile (iOS / Android) are supported. **This is a change in 1.0.0** — earlier releases required `1.11.4`. The settings tab now uses Obsidian's declarative settings API, which is what makes the plugin's settings findable in Obsidian's own settings search; that API arrived in `1.13.0`, and below it the settings screen would come up empty. Obsidian will not offer 1.0.0 to older installs, so they stay on `0.7.44` until they update Obsidian.
 - **Nextcloud** Hub 26 "Winter" (server `33`) or later is **recommended** for the Nextcloud-specific features. Older Nextcloud servers are no longer blocked — they still connect and sync, but the settings screen shows a recommendation banner and some features may degrade. Plain WebDAV servers fall back to core sync.
@@ -144,13 +144,13 @@ Mobile is supported, with a few platform-aware differences (desktop behaviour is
 
 ---
 
-## Installation
+### Installation
 
-### From the Community Plugins browser
+#### From the Community Plugins browser
 
 Search for **Nextcloud sync YANC** in **Settings → Community plugins → Browse**.
 
-### From this fork's releases (manual)
+#### From this fork's releases (manual)
 
 1. Open the [releases page](https://github.com/yanqingwang/obsidian-nextcloud-sync-yanc/releases) and
    download the assets for the version you want: `main.js`, `manifest.json`, `styles.css`.
@@ -163,20 +163,20 @@ On **Android**, Obsidian has no "install from zip" option, so copy the three fil
 `.obsidian/plugins/nextcloud-sync-yanc/` folder over a file manager or sync client, then restart
 Obsidian.
 
-### Via BRAT (auto-updates)
+#### Via BRAT (auto-updates)
 
 Install [BRAT](https://github.com/TomBraun/obsidian-brat), then add this repository
 (`yanqingwang/obsidian-nextcloud-sync-yanc`) as a beta plugin. BRAT installs from the latest release
 and notifies you when a newer one is published.
 
-### Upstream, not this fork
+#### Upstream, not this fork
 
 The original plugin by Daisuke ITO is listed separately as **Nextcloud Sync**
 ([siosig/obsidian-nextcloudsync](https://github.com/siosig/obsidian-nextcloudsync)). Installing that
 one gives you upstream 1.0.8, which does **not** include this fork's Android login resilience or
 connection test. The two use different plugin ids, so both can be installed at once.
 
-### Manual installation
+#### Manual installation
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest
    [GitHub Release](https://github.com/yanqingwang/obsidian-nextcloud-sync-yanc/releases).
 2. Copy them into `<YourVault>/.obsidian/plugins/nextcloud-sync-yanc/`.
@@ -184,7 +184,7 @@ connection test. The two use different plugin ids, so both can be installed at o
 
 ---
 
-## Getting started
+### Getting started
 
 1. Open **Settings → Nextcloud Sync**.
 2. Enter your **Server URL** — the full WebDAV endpoint, `https://<host>/remote.php/dav/files/<user>/`,
@@ -199,7 +199,7 @@ connection test. The two use different plugin ids, so both can be installed at o
 
 Your Vault is synced into a folder named after the Vault on the Nextcloud side, keeping multiple Vaults cleanly separated.
 
-### Adding a second device
+#### Adding a second device
 
 The plugin syncs a Vault that is already open in Obsidian — it does not open a Nextcloud folder as a Vault. So a second device does not browse to the remote; it starts with its own Vault that happens to carry the same name:
 
@@ -215,7 +215,7 @@ If the Vault on the second device is **not** empty, back it up first. The first 
 
 ---
 
-## FAQ
+### FAQ
 
 **Can I use a scoped Nextcloud Public Link Share instead of granting full account access?**
 
@@ -241,13 +241,13 @@ This plugin does not resolve the lock automatically and has no in-app "unlock" a
 
 ---
 
-## Enabling Nextcloud server-side features
+### Enabling Nextcloud server-side features
 
 One power feature depends on a server-side Nextcloud app. It only needs to be enabled **once by a Nextcloud administrator**. The plugin detects it through the capabilities API — if the app is missing, the feature simply stays inactive (no error).
 
 > **Lost-update safety needs no setting.** The plugin always sends an `If-Match` precondition on upload, so a file changed on the server by another client is turned into a conflict instead of being silently overwritten — there is no File Locking toggle to configure.
 
-### Version history
+#### Version history
 
 Server-side versions come from the built-in **Versions** app (app ID `files_versions`), which is **enabled by default** on a standard Nextcloud install — usually nothing to do.
 
@@ -258,7 +258,7 @@ Server-side versions come from the built-in **Versions** app (app ID `files_vers
 - Versions are created automatically as files change; browse and restore them with the **Show version history** command in Obsidian.
 - A note must have been changed on the server at least once for prior revisions to exist. Retention is configured server-side by the admin (`versions_retention_obligation` in `config.php`).
 
-### Other settings worth checking
+#### Other settings worth checking
 
 These are not strictly required, but on self-hosted instances they often need attention for smooth, reliable syncing. All are server-side (admin) settings.
 
@@ -273,7 +273,7 @@ These are not strictly required, but on self-hosted instances they often need at
 
 ---
 
-## Settings defaults
+### Settings defaults
 
 The settings screen is intentionally minimal: only Server URL, sign-in, Sync folder,
 Sync interval, Wi-Fi only, Excluded folders, the config-folder toggles, and an
@@ -281,7 +281,7 @@ Sync interval, Wi-Fi only, Excluded folders, the config-folder toggles, and an
 value or derived automatically from your platform. They are documented here so you
 always know what the plugin is doing.
 
-### Editable settings (initial values)
+#### Editable settings (initial values)
 
 These are the options you can change. Most start the same on both platforms; a few differ on first run.
 
@@ -300,7 +300,7 @@ These are the options you can change. Most start the same on both platforms; a f
 
 > The config-folder category toggles (Bookmarks, Other settings) only take effect once the master *Sync config folder* is on.
 
-### Fixed values (all platforms)
+#### Fixed values (all platforms)
 
 | Setting | Value |
 |---|---|
@@ -315,7 +315,7 @@ These are the options you can change. Most start the same on both platforms; a f
 | Log folder | vault root |
 | Device name | auto (`<platform>-<deviceId>`) |
 
-### Platform-derived values
+#### Platform-derived values
 
 | Setting | Desktop | Mobile |
 |---|---|---|
@@ -325,13 +325,13 @@ These are the options you can change. Most start the same on both platforms; a f
 
 ---
 
-## How it works (in brief)
+### How it works (in brief)
 
 On connect, the plugin probes `/status.php` (maintenance mode) and `/ocs/v1.php/cloud/capabilities` to learn the server version and which features (`checksums`, `files locking`, …) are available. It then maintains a **per-device state database** — a snapshot of every file's path, content hash, and remote file ID at the last successful sync. Each sync diffs the current state against that snapshot and the server's `sync-token`, transferring only what changed. Every Nextcloud-specific behavior is gated behind capability detection, so the same plugin works against a full Nextcloud Hub and a bare WebDAV server alike (**Progressive Enhancement**).
 
 ---
 
-## Testing & reliability
+### Testing & reliability
 
 Sync correctness is guarded by an extensive automated test suite: **hundreds of fast pure-logic tests** (run on every change) plus **live end-to-end suites that drive two devices against a real Nextcloud server**, including exhaustive option-combination matrices for conflict resolution and multi-device convergence.
 
@@ -339,7 +339,7 @@ These tests exist specifically to prevent sync-inconsistency states — **data l
 
 ---
 
-## Privacy & security
+### Privacy & security
 
 - **This plugin collects no telemetry whatsoever.** No usage data, analytics, or crash reports are gathered or sent anywhere; the only network traffic is the sync between your vault and your own Nextcloud/WebDAV server.
 - App passwords / credentials are kept in Obsidian's **secret credentials store**, never written in plain text to `data.json`.
@@ -349,7 +349,7 @@ These tests exist specifically to prevent sync-inconsistency states — **data l
 
 ---
 
-## Limitations
+### Limitations
 
 - **End-to-end encryption (E2EE)** relies on the HTTPS transport layer; the plugin does not add a redundant encryption layer of its own. This is a deliberate trade-off favouring maximum transport security and performance.
 - **Config folder sync is opt-in.** Enable **Sync config folder** in settings to sync `.obsidian/` config across devices, chosen with two toggles: **Bookmarks** and **Other settings** (appearance, themes & snippets, hotkeys, and core-plugin settings). **Community plugins and the plugin's own sync-state database are never synced** (executable code / device-specific state). A synced change to core-plugin settings may require an Obsidian restart on the other device to take effect.
@@ -359,7 +359,7 @@ These tests exist specifically to prevent sync-inconsistency states — **data l
 
 ---
 
-## Contributing & feedback
+### Contributing & feedback
 
 Bug reports and ideas are genuinely welcome. The plugin is still maturing, and most of what has been fixed so far came from someone taking the time to describe what they saw.
 
@@ -370,7 +370,7 @@ Bug reports and ideas are genuinely welcome. The plugin is still maturing, and m
 
 ---
 
-## Development
+### Development
 
 ```bash
 npm install
@@ -383,16 +383,16 @@ Release assets are `main.js`, `manifest.json`, and `styles.css`.
 
 ---
 
-## Feedback
+### Issues & Feedback
 
-- GitHub Issues: <https://github.com/yanqingwang/obsidian-nextcloud-sync-yanc/issues>
-- Email: **289631530@qq.com**
+- GitHub Issues: https://github.com/yanqingwang/obsidian-nextcloud-sync-yanc/issues
+- Email: wangyantsing@qq.com
 
 When reporting a problem, please include your Obsidian version, plugin version, and a screenshot or a short description of the expected result.
 
 ---
 
-## License
+### License
 
 [MIT](LICENSE) — originally by Daisuke ITO; maintained as Nextcloud sync YANC by yanqingwang.
 
@@ -538,17 +538,13 @@ npm test       # 快速纯逻辑测试
 
 发布资源为 `main.js`、`manifest.json` 和 `styles.css`。
 
-### 反馈
+### 问题与反馈
 
-- GitHub Issues：<https://github.com/yanqingwang/obsidian-nextcloud-sync-yanc/issues>
-- 邮箱：**289631530@qq.com**
+- GitHub Issues: https://github.com/yanqingwang/obsidian-nextcloud-sync-yanc/issues
+- 邮箱：wangyantsing@qq.com
 
 反馈问题时，请尽量附上 Obsidian 版本、插件版本，以及截图或预期结果说明。
 
 ### 许可证
 
 [MIT](LICENSE) —— 原始作者 Daisuke ITO，现以 Nextcloud sync YANC 分支由 yanqingwang 维护。
-
----
-
-[English](#english) | [中文](#中文)
