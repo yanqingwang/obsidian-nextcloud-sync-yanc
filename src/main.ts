@@ -21,7 +21,10 @@ import { migrateConfigSyncCategories, migrateBookmarksToConfigSync, migrateStart
 import { debugLogPath, isActiveOwnLog } from './util/logPaths';
 import { autoNetworkConcurrency } from './util/platformDefaults';
 
-const MIN_OBSIDIAN_VERSION = '1.13.0';
+// 1.13.0+ renders the declarative settings definitions; older engines (HarmonyOS ports ship 1.12)
+// use the SettingTab display() fallback, so the plugin only needs the 1.11.4 floor of the
+// SecretStorage API it cannot run without.
+const MIN_OBSIDIAN_VERSION = '1.11.4';
 
 /**
  * How long after a keystroke a file still counts as "being edited".

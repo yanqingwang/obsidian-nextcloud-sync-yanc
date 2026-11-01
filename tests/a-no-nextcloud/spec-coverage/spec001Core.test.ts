@@ -29,14 +29,16 @@ describe('spec 001 — core requirements', () => {
     expect(DEFAULT_SETTINGS).not.toHaveProperty('appPassword');
   });
 
-  it('FR-020: minimum Obsidian version is 1.13.0 (declarative settings API)', () => {
-    // Raised from 1.11.4 (which the secret-storage API required) by feature 077. The settings tab
-    // now returns definitions instead of implementing display(), and Obsidian only renders from
-    // those on 1.13.0+ — below it the tab would come up EMPTY, so the floor has to move with it.
+  it('FR-020: minimum Obsidian version is 1.11.4 (SecretStorage floor; settings render on every engine)', () => {
+    // Raised to 1.13.0 by feature 077 (declarative settings only), then dropped back in 1.2.4:
+    // Obsidian builds below 1.13 — the HarmonyOS ports ship 1.12 — have no declarative settings
+    // API and would have rendered a permanently EMPTY settings tab, stranding the whole user base
+    // on those platforms. SettingTab.display() now walks the same definition array as the
+    // declarative renderer, so the floor returns to the 1.11.4 the SecretStorage API requires.
     // Pinned rather than deleted: this value decides who receives the plugin at all, and a silent
     // drift either strands users on a blank settings screen or needlessly excludes them.
     const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json'), 'utf-8')) as { minAppVersion: string };
-    expect(manifest.minAppVersion).toBe('1.13.0');
+    expect(manifest.minAppVersion).toBe('1.11.4');
   });
 
   it('FR-020: the runtime version guard agrees with the manifest floor', () => {

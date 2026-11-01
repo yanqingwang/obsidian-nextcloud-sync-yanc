@@ -10,7 +10,9 @@ import { isSupportedNextcloudVersion } from '../util/version';
 // Obsidian 1.13.0 builds the settings SEARCH INDEX only from `getSettingDefinitions()`
 // (obsidian.d.ts:6570-6586). An imperative `display()` renders fine and is invisible to search, so
 // before this feature none of this plugin's settings could be found by name — a real gap across a
-// nine-section screen. Rendering and search now come from this one array.
+// nine-section screen. Rendering and search now come from this one array. Since 1.2.4 the same
+// array is ALSO walked by SettingTab's `display()` fallback for engines older than 1.13 (the
+// HarmonyOS ports ship 1.12), so a row exists on every engine or on none.
 //
 // Why this module is separate from SettingTab: everything here is pure data plus predicates over a
 // host interface, so layer a can exercise it with a plain fake — no App, no DOM. That is what makes

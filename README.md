@@ -50,7 +50,11 @@ This plugin is still young and some behaviour can be rough around the edges. **P
 
 ---
 
-### What's new (1.2.3)
+### What's new (1.2.4)
+
+- **Fixed: the settings tab was empty on Obsidian builds older than 1.13** (HarmonyOS ports such as OHSidian ship the 1.12 engine). A `display()` fallback now renders the same rows the declarative API renders, so every setting — including **Lazy attachment sync** — is visible and editable again; the required Obsidian version drops back to **1.11.4**. On Obsidian 1.13+ nothing changes.
+
+### What's new in 1.2.3
 
 - **Fixed: Mirror from remote could delete empty folders that exist on the server** — planning now lists remote folders too, recreates missing folders (including empty ones) shallowest-first, and never removes a folder the server still has.
 - **Fixed: a failed local deletion was counted as deleted** — the mirror now distinguishes deleted/absent/ignored/failed, keeps tracking for failures so the leftover file is not re-uploaded on the next sync, and saves the converged state before it finishes.
@@ -138,7 +142,7 @@ Mobile is supported, with a few platform-aware differences (desktop behaviour is
 
 ### Requirements
 
-- **Obsidian** `1.13.0` or later. Desktop (Electron) and mobile (iOS / Android) are supported. **This is a change in 1.0.0** — earlier releases required `1.11.4`. The settings tab now uses Obsidian's declarative settings API, which is what makes the plugin's settings findable in Obsidian's own settings search; that API arrived in `1.13.0`, and below it the settings screen would come up empty. Obsidian will not offer 1.0.0 to older installs, so they stay on `0.7.44` until they update Obsidian.
+- **Obsidian** `1.11.4` or later. Desktop (Electron) and mobile (iOS / Android) are supported. On Obsidian `1.13.0`+ the settings tab uses Obsidian's declarative settings API, which is what makes the plugin's settings findable in Obsidian's own settings search; on older engines (including the HarmonyOS ports, which ship 1.12) a `display()` fallback renders the same rows — the settings screen is never empty.
 - **Nextcloud** Hub 26 "Winter" (server `33`) or later is **recommended** for the Nextcloud-specific features. Older Nextcloud servers are no longer blocked — they still connect and sync, but the settings screen shows a recommendation banner and some features may degrade. Plain WebDAV servers fall back to core sync.
 - A Nextcloud account. You can authenticate with **Login Flow v2** (recommended) or a manually issued **app password** (never your main password).
 
@@ -447,7 +451,7 @@ Obsidian 与 Nextcloud 之间的双向同步插件，**专门为 Nextcloud 打�
 
 ### 系统要求
 
-- **Obsidian** `1.13.0` 或更高版本；支持桌面端（Electron）与移动端（iOS / Android）。
+- **Obsidian** `1.11.4` 或更高版本；支持桌面端（Electron）与移动端（iOS / Android）。在 Obsidian `1.13.0`+ 上设置页使用声明式设置 API（这样插件设置才能被 Obsidian 自带的设置搜索检索到）；在更老的引擎上（包括搭载 1.12 的鸿蒙移植版），由 `display()` 回退渲染同样的设置行——设置页不会再空白。
 - 推荐 **Nextcloud** Hub 26（server `33`）或更高版本；更老的 Nextcloud 仍可连接并同步，但部分能力会降级。标准 WebDAV 服务器可回退到核心同步。
 - 一个 Nextcloud 账号，可用 **Login Flow v2** 登录，或使用手动创建的应用密码（不要使用主密码）。
 

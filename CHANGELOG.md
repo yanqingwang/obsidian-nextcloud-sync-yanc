@@ -11,6 +11,17 @@ and folded into the next stable entry.
 
 > A Japanese translation is available at [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
+## [1.2.4] - 2026-11-01
+
+### Fixed
+- **Settings tab was empty on Obsidian builds older than 1.13 (YANC fork).** HarmonyOS ports such
+  as OHSidian ship the 1.12 engine, where the declarative settings API does not exist and
+  `display()` is the only render path — and `display()` had been deleted in 1.0.0, so the whole
+  settings screen (including Lazy attachment sync) never appeared. A `display()` fallback now walks
+  the same definition array, so both engines render identical rows; `minAppVersion` drops back to
+  `1.11.4` (the pre-1.0.0 floor) accordingly. On 1.13+ nothing changes: Obsidian still renders the
+  definitions itself and search keeps working.
+
 ## [1.2.3] - 2026-10-22
 
 ### Fixed

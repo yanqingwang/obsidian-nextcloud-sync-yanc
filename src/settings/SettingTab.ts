@@ -1,5 +1,5 @@
-import { App, Platform, PluginSettingTab, Setting, Notice, SecretComponent, TextComponent, SliderComponent } from 'obsidian';
-import type { SettingDefinitionItem } from 'obsidian';
+import { App, Platform, PluginSettingTab, Setting, SettingGroup, Notice, SecretComponent, TextComponent, SliderComponent } from 'obsidian';
+import type { SettingControl, SettingDefinitionGroup, SettingDefinitionItem, SettingGroupItem } from 'obsidian';
 import type ObsidianNextcloudsync from '../main';
 import { LoginFlowError, DavSyncSettings, NetworkError } from '../types';
 import { parseMergeableExtensions, formatMergeableExtensions } from '../util/mergeableExtensions';
@@ -68,6 +68,116 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
   }
 
   /**
+   * Imperative fallback for Obsidian engines older than 1.13.0 (the HarmonyOS ports such as
+   * OHSidian ship 1.12.7). 1.13+ renders `getSettingDefinitions()` itself and never calls this;
+   * older engines have no declarative settings API, so `display()` is the only way their settings
+   * tab shows anything. Both paths walk the SAME definitions, so a row can never exist on one
+   * engine and not the other. This is the documented use of `display()` (obsidian.d.ts: "Only
+   * implement display() as a fallback for plugins that need to support Obsidian versions older
+   * than 1.13.0"). ESLint flags this method as deprecated by design — it IS the compatibility
+   * path, and 1.13+ never calls it.
+   */
+  display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+    for (const def of this.getSettingDefinitions()) {
+      if (!isSettingGroup(def)) continue;
+      if (def.visible === false || (typeof def.visible === 'function' && !def.visible())) continue;
+      const group = new SettingGroup(containerEl);
+      if (def.heading) group.setHeading(def.heading);
+      (def.items ?? []).forEach((item, index) => this.drawDefinitionItem(group, item, index));
+    }
+  }
+
+  /** Draw one definition row imperatively — the counterpart of the declarative renderer. */
+  private drawDefinitionItem(group: SettingGroup, item: SettingGroupItem, index: number): void {
+    if (item.visible === false || (typeof item.visible === 'function' && !item.visible())) return;
+    const setting = new Setting(group.listEl).setName(item.name);
+    if (typeof item.desc === 'string' && item.desc) setting.setDesc(item.desc);
+    if ('render' in item && item.render) { item.render(setting, group); return; }
+    if ('control' in item && item.control) { this.drawControl(setting, item.control); return; }
+    if ('action' in item && item.action) {
+      const action = item.action;
+      setting.addExtraButton((btn) => btn
+        .setIcon('trash')
+        .setTooltip('Remove')
+        .onClick(() => action(setting.settingEl, index)));
+    }
+  }
+
+  /**
+   * Draw a `control` row with the pre-1.13 components. Values resolve through the same
+   * get/setControlValue pair the declarative renderer uses, so storage behaviour is identical
+   * (including the auto-sync timer re-arm on `syncIntervalMinutes`).
+   */
+  private drawControl(setting: Setting, control: SettingControl): void {
+    const disabled = typeof control.disabled === 'function' ? control.disabled() : control.disabled === true;
+    switch (control.type) {
+      case 'toggle':
+        setting.addToggle((toggle) => toggle
+          .setValue((this.getControlValue(control.key) ?? control.defaultValue) === true)
+          .setDisabled(disabled)
+          .onChange((value) => { void this.setControlValue(control.key, value); }));
+        break;
+      case 'text': {
+        const stored = this.getControlValue(control.key) ?? control.defaultValue;
+        setting.addText((text) => text
+          .setPlaceholder(control.placeholder ?? '')
+          .setValue(typeof stored === 'string' ? stored : '')
+          .setDisabled(disabled)
+          .onChange((value) => { void this.setControlValue(control.key, value); }));
+        break;
+      }
+      case 'number':
+        setting.addText((text) => {
+          const stored = this.getControlValue(control.key) ?? control.defaultValue;
+          text
+            .setPlaceholder(control.placeholder ?? '')
+            .setValue(typeof stored === 'number' ? String(stored) : '')
+            .setDisabled(disabled);
+          // Commit on change (blur/Enter), not per keystroke — same rule as the slider rows.
+          text.inputEl.addEventListener('change', () => {
+            const fallback = typeof stored === 'number' ? stored : 0;
+            const value = normalizeNumericInput(
+              text.inputEl.value,
+              control.min ?? Number.NEGATIVE_INFINITY,
+              control.max ?? Number.POSITIVE_INFINITY,
+              fallback,
+            );
+            text.setValue(String(value));
+            void this.setControlValue(control.key, value);
+          });
+        });
+        break;
+      case 'dropdown': {
+        const stored = this.getControlValue(control.key) ?? control.defaultValue;
+        setting.addDropdown((dropdown) => dropdown
+          .addOptions(control.options)
+          .setValue(typeof stored === 'string' ? stored : '')
+          .setDisabled(disabled)
+          .onChange((value) => { void this.setControlValue(control.key, value); }));
+        break;
+      }
+      default:
+        // No other control type is used by buildSettingDefinitions(); a future one must be added
+        // here too, or it would render as an empty row on pre-1.13.
+        setting.addText((text) => text.setValue(`Unsupported control: ${control.type}`).setDisabled(true));
+    }
+  }
+
+  /**
+   * Rebuild the row set after a structural change. 1.13+ owns the definitions and only needs
+   * `update()`; older engines have neither `update()` nor `refreshDomState()`, so re-run display().
+   */
+  private refreshSettings(): void {
+    // Captured through a structural type so the 1.13-only `update()` is never referenced as a
+    // known member: on engines without it the call would throw. The feature check IS the guard.
+    const maybeUpdate = (this as unknown as { update?: () => void }).update;
+    if (typeof maybeUpdate === 'function') maybeUpdate.call(this);
+    else this.display();
+  }
+
+  /**
    * Read a control's value out of the plugin's own storage.
    *
    * Resolved by key path rather than by a per-row getter, so a `key` cannot drift away from its
@@ -118,14 +228,14 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
     this.plugin.settings.excludedFolders = [...list, norm];
     await this.plugin.saveSettings();
     // The row set itself changed, so refreshDomState() is not enough — update() rebuilds it.
-    this.update();
+    this.refreshSettings();
   }
 
   async removeExcludedFolder(folder: string): Promise<void> {
     this.plugin.settings.excludedFolders =
       (this.plugin.settings.excludedFolders ?? []).filter((f) => f !== folder);
     await this.plugin.saveSettings();
-    this.update();
+    this.refreshSettings();
   }
 
   async addSyncOnlyFolder(raw: string): Promise<void> {
@@ -135,14 +245,14 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
     if (list.includes(norm)) { new Notice(`"${norm}" is already in the sync-only list.`); return; }
     this.plugin.settings.syncOnlyFolders = [...list, norm];
     await this.plugin.saveSettings();
-    this.update();
+    this.refreshSettings();
   }
 
   async removeSyncOnlyFolder(folder: string): Promise<void> {
     this.plugin.settings.syncOnlyFolders =
       (this.plugin.settings.syncOnlyFolders ?? []).filter((f) => f !== folder);
     await this.plugin.saveSettings();
-    this.update();
+    this.refreshSettings();
   }
 
   async addLazyAttachmentFolder(raw: string): Promise<void> {
@@ -152,14 +262,14 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
     if (list.includes(spec)) { new Notice(`"${spec}" is already in the list.`); return; }
     this.plugin.settings.lazyAttachmentFolders = [...list, spec];
     await this.plugin.saveSettings();
-    this.update();
+    this.refreshSettings();
   }
 
   async removeLazyAttachmentFolder(spec: string): Promise<void> {
     this.plugin.settings.lazyAttachmentFolders =
       (this.plugin.settings.lazyAttachmentFolders ?? []).filter((f) => f !== spec);
     await this.plugin.saveSettings();
-    this.update();
+    this.refreshSettings();
   }
 
   // ── SettingDefinitionsHost: rows that draw themselves ──────────────────────
@@ -226,7 +336,7 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
         this.plugin.settings.passwordSecretId = secretId;
         await this.plugin.saveSettings();
         // Sign-in state gates the banner's visibility and "Sync now", so rebuild.
-        this.update();
+        this.refreshSettings();
       }));
   }
 
@@ -374,7 +484,7 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
       // button (and, on mobile, the modal) can then be used at ANY time to copy it — not only in
       // the moment. Cleared in the finally below once the flow ends either way.
       this.loginUrlPending = init.loginUrl;
-      this.update();
+      this.refreshSettings();
       const opened = window.open(init.loginUrl, '_blank');
       void this.plugin.logger.log(`login: window.open → ${opened ? 'opened' : 'BLOCKED (returned null)'}`);
       if (Platform.isMobile || !opened) {
@@ -425,7 +535,7 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
         new Notice(`✅ Logged in as ${uid}`, 6000);
         // Sign-in state changes which rows are visible, so the definitions must be rebuilt —
         // refreshDomState() only re-evaluates predicates against the rows already rendered.
-        this.update();
+        this.refreshSettings();
       } else if (result.status === 'timeout') {
         new Notice('⏱️ login timed out. Please try again.', 6000);
       } else if (result.status === 'error') {
@@ -453,7 +563,7 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
       // The flow ended (approved, timed out, or failed): the parked URL is stale either way.
       if (this.loginUrlPending !== null) {
         this.loginUrlPending = null;
-        this.update();
+        this.refreshSettings();
       }
     }
   }
@@ -565,4 +675,12 @@ export function loadAppPassword(app: App, secretId: string): string | null {
 function saveAppPassword(app: App, secretId: string, value: string): void {
   const id = secretId || DEFAULT_PASSWORD_SECRET_ID;
   app.secretStorage.setSecret(id, value);
+}
+
+/**
+ * Narrow a definition item to a group. `SettingDefinitionItem` is a union whose row variants carry
+ * no `type`, so "is it a group" has to be spelled out rather than compared directly.
+ */
+function isSettingGroup(def: SettingDefinitionItem): def is SettingDefinitionGroup {
+  return 'type' in def && (def.type === 'group' || def.type === 'list');
 }
