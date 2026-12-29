@@ -21,6 +21,12 @@ and folded into the next stable entry.
   server-locked `AGENTS.md`) immediately stops counting as a conflict.
 
 ### Fixed
+- **A remote directory delete that returns 423 but is already gone is now treated as success
+  (YANC fork).** When a locked ancestor makes `DELETE` answer HTTP 423 for a directory that has
+  already disappeared, the plugin confirms with a targeted existence probe; a definitive 404 drops
+  tracking and counts the directory as deleted instead of failing every sync. A directory that is
+  still present under a real server-side lock still reports the lock (including lock owner when
+  available).
 - **The status bar no longer looks stuck on "🟢" when a sync is slow (YANC fork).** Clicking
   "Sync now" on a slow/unreachable server used to leave the bar on the previous result for up to
   minutes: the engine only switched to "syncing" *after* the connection probe, and each WebDAV

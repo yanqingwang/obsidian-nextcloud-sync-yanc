@@ -10,7 +10,7 @@
 // of the plan is refused wholesale and recorded as a session error. The two resolve* methods below
 // are how the user then settles those refused paths without waiting for another sync.
 import { TFolder, normalizePath, Vault, App } from 'obsidian';
-import { SyncSessionSummary, RemoteDirInfo } from '../../types';
+import { SyncSessionSummary, RemoteDirInfo, NetworkError } from '../../types';
 import { StateDB } from '../../data/StateDB';
 import { IWebDAVClient } from '../../network/IWebDAVClient';
 import { SyncJournal } from '../session/SyncJournal';
@@ -141,6 +141,22 @@ export class DirectoryReconciler {
         summary.deletedCount++;
         this.deps.journal.recordHistory(p, 'deleted');
       } catch (err) {
+        // A 423 can be returned by a locked ANCESTOR even when this directory is already gone.
+        // Confirm with a targeted existence probe: a definitive 404 means the desired end state
+        // was reached, so treat it as success and drop tracking instead of looping forever on a
+        // phantom error. A still-present directory stays an error (a real lock needs server-side
+        // cleanup; never silently pretend it was deleted).
+        if (err instanceof NetworkError && err.status === 423) {
+          let gone = false;
+          try { gone = !(await client.remoteExists(p)); } catch { gone = false; }
+          if (gone) {
+            this.deps.stateDB.deleteDir(p);
+            summary.deletedCount++;
+            this.deps.journal.recordHistory(p, 'deleted');
+            void this.deps.logger?.log(`dir-sync: 423 on ${p} but the server confirms it is gone — treating as deleted`);
+            continue;
+          }
+        }
         summary.errorCount++;
         summary.errors.push({ path: p, message: `dir delete (remote) failed: ${(err as Error).message}` });
       } finally {

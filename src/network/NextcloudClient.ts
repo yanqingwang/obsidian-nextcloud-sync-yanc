@@ -375,6 +375,7 @@ export class NextcloudClient implements IWebDAVClient {
       url: this.remoteUrl(path), method: 'DELETE', headers: { Authorization: this.authHeader, ...NO_CACHE_HEADERS }, throw: false,
     });
     if (res.status === 404) return; // already gone — the desired end state.
+    if (res.status === 423) await this.errorFor423(path, 'DELETE', res.text);
     if (res.status < 200 || res.status >= 300) throw new NetworkError(res.status, res.text, 'DELETE');
   }
 

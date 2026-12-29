@@ -1,12 +1,12 @@
 // Directory reconciliation (DP) — SyncEngine.reconcileDirectories orchestration logic.
 // Directories are first-class entities, symmetric with files: create/delete propagate by
 // existence diff against the tracked set — an empty directory is preserved, never auto-pruned.
-// Maximal combination coverage (CLAUDE.md 設計方針: tests maximised): every quadrant of
+// Maximal combination coverage (CLAUDE.md design guideline: tests maximised): every quadrant of
 // {local, remote, tracked}, create/delete ordering, system exclusion, circuit breaker, the
 // fileLockingEnabled gate, the delete-time empty probe, and self-healing on failure.
 import { SyncEngine } from '../../../src/sync/SyncEngine';
 import { TFolder } from '../support/obsidian';
-import { DavSyncSettings, DirState, RemoteDirInfo, SyncSessionSummary } from '../../../src/types';
+import { DavSyncSettings, DirState, NetworkError, RemoteDirInfo, SyncSessionSummary } from '../../../src/types';
 
 const CONFIG_DIR = '.obsidian';
 const PLUGIN_DIR = `${CONFIG_DIR}/plugins/nextcloud-sync`;
@@ -42,6 +42,7 @@ function makeClient(over: {
   remoteDirs?: string[];
   emptyOf?: (p: string) => boolean;
   deleteImpl?: (p: string) => Promise<void>;
+  existsOf?: (p: string) => boolean;
 } = {}): MockClient {
   return {
     getDirectories: jest.fn(async () => (over.remoteDirs ?? []).map(rdir)),
@@ -51,7 +52,7 @@ function makeClient(over: {
     // Feature 081: trashLocal now confirms absence with a Depth 0 probe first. This harness models
     // a listing that is right about absence, so the probe agrees; verifyBeforeTrash.test.ts covers
     // the case where the listing is wrong.
-    remoteExists: jest.fn(async () => false),
+    remoteExists: jest.fn(async (p: string) => (over.existsOf ? over.existsOf(p) : false)),
     lockFile: jest.fn(async () => 'files_lock/tok'),
     unlockFile: jest.fn(async () => undefined),
   };
@@ -186,6 +187,39 @@ describe('SyncEngine.reconcileDirectories — directory create/delete propagatio
     const { engine } = makeEngine({ client, localDirs: [], tracked: [dirState('gone')] });
     await reconcile(engine, makeSummary());
     expect(client.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it('DP-10a 423 on delete followed by a definitive 404 existence probe is treated as success', async () => {
+    const client = makeClient({
+      remoteDirs: ['gone'],
+      deleteImpl: async () => { throw new NetworkError(423, 'Locked', 'DELETE'); },
+      existsOf: () => false, // already gone by the time we confirm
+    });
+    const summary = makeSummary();
+    const { engine, deleteDir } = makeEngine({ client, localDirs: [], tracked: [dirState('gone')] });
+    await reconcile(engine, summary);
+    expect(client.deleteCollection).toHaveBeenCalledWith('gone');
+    expect(client.remoteExists).toHaveBeenCalledWith('gone');
+    expect(deleteDir).toHaveBeenCalledWith('gone');
+    expect(summary.deletedCount).toBe(1);
+    expect(summary.errorCount).toBe(0);
+    expect(summary.errors).toEqual([]);
+  });
+
+  it('DP-10b 423 on delete with the directory still present remains an error and keeps tracking', async () => {
+    const client = makeClient({
+      remoteDirs: ['locked'],
+      deleteImpl: async () => { throw new NetworkError(423, 'Locked', 'DELETE'); },
+      existsOf: () => true, // a genuine server-side lock
+    });
+    const summary = makeSummary();
+    const { engine, deleteDir } = makeEngine({ client, localDirs: [], tracked: [dirState('locked')] });
+    await reconcile(engine, summary);
+    expect(client.remoteExists).toHaveBeenCalledWith('locked');
+    expect(deleteDir).not.toHaveBeenCalled();
+    expect(summary.deletedCount).toBe(0);
+    expect(summary.errorCount).toBe(1);
+    expect(summary.errors[0].message).toContain('HTTP 423');
   });
 
   it('DP-11 circuit breaker: refuses a suspiciously large delete batch but still applies creations', async () => {
