@@ -16,9 +16,9 @@ and folded into the next stable entry.
 ### Added
 - **Excluded files (YANC fork).** **Settings → Excluded folders → Add excluded file** now accepts
   exact vault-relative file paths (e.g. `AGENTS.md` or `notes/scratch.md`). Unlike the folder list,
-  matching is exact — no prefix or glob — and neither side's existing copy is deleted. Adding a file
-  also drops its stale local tracking/conflict entry so an already-conflicted file (such as a
-  server-locked `AGENTS.md`) immediately stops counting as a conflict.
+  matching is exact — no prefix, glob, or traversal (`..`) — and neither side's existing copy is
+  deleted. Adding a file also drops its stale local tracking/conflict entry so an already-conflicted
+  file (such as a server-locked `AGENTS.md`) immediately stops counting as a conflict.
 
 ### Fixed
 - **A remote directory delete that returns 423 but is already gone is now treated as success

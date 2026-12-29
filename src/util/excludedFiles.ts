@@ -30,6 +30,9 @@ export function normalizeExcludedFile(input: string): string | null {
   p = p.replace(/^\/+/, '').replace(/\/+$/, '');
   if (p.length === 0 || p === '.') return null;
   if (/[*?[\]{}]/.test(p)) return null;
+  // Reject traversal segments even though matching is exact: an excluded-files entry is a
+  // vault-relative path, never a path outside the vault.
+  if (p.split('/').includes('..')) return null;
   return p;
 }
 

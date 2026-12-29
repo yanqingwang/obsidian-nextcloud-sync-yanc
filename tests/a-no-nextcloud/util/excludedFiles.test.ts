@@ -27,6 +27,8 @@ describe('normalizeExcludedFile', () => {
     expect(normalizeExcludedFile('notes/*')).toBeNull();
     expect(normalizeExcludedFile('*.md')).toBeNull();
     expect(normalizeExcludedFile('a?b.md')).toBeNull();
+    expect(normalizeExcludedFile('../AGENTS.md')).toBeNull();
+    expect(normalizeExcludedFile('notes/../AGENTS.md')).toBeNull();
   });
 });
 
