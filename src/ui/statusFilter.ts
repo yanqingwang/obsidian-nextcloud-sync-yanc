@@ -18,6 +18,10 @@ export interface SyncStatusReport {
    * visible even when none of its paths are currently selected.
    */
   sessionHistory: SyncSessionSummary[];
+  /** True while a full sync session is running (so the dialog can show live progress). */
+  running: boolean;
+  /** Per-file progress of the running session; 0/0 until file processing starts. */
+  progress: { processed: number; total: number };
 }
 
 /** Every status the dialog can show — one filter checkbox is rendered per entry (in this order). */

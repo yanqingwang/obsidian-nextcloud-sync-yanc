@@ -321,6 +321,8 @@ describe('forceResolution — bulk', () => {
       retryFiles: [],
       history: [],
       sessionHistory: [],
+      running: false,
+      progress: { processed: 0, total: 0 },
     };
     const checked = new Set<SyncFileOp>(ALL_FILTER_OPS); // all statuses visible, including 'conflicted'
     const filtered = filterReport(report, checked);

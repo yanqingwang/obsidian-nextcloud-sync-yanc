@@ -1,4 +1,4 @@
-import { App, Modal, Setting, Notice } from 'obsidian';
+import { App, ButtonComponent, Modal, Setting, Notice } from 'obsidian';
 import { SyncErrorDetail, SyncFileOp, SyncHistoryEntry, SyncSessionSummary } from '../types';
 import {
   DIR_BREAKER_REPORT_FILENAME,
@@ -15,7 +15,8 @@ import {
   StatusFilterState,
   SyncStatusReport,
 } from './statusFilter';
-import { formatClock24 } from './timeFormat';
+import { formatSessionCounts, formatSessionHeadline, sessionVerdict } from './statusPresentation';
+import { formatClock24, formatDuration } from './timeFormat';
 
 /**
  * Tracks which force-resolution operations (keyed by file path) are currently in flight, surviving
@@ -74,6 +75,18 @@ export class SyncStatusModal extends Modal {
   /** Feature 056: dir mass-delete breaker bulk-resolve guard; a separate instance from the conflict
    * bulk-resolve gates above so the two capabilities can never collide. */
   private readonly dirBreakerBulkResolveGate = new KeyedBusyGate();
+  /** True while this modal instance is open (cleared in onClose; guards async re-renders). */
+  private opened = false;
+  /** Live-refresh timer while the dialog is open (reflects syncs started from ANY entry point). */
+  private liveTimer: number | null = null;
+  /** "Sync now" button — relabelled and disabled while a sync is running. */
+  private syncButton: ButtonComponent | null = null;
+  /** Prominent one-line state banner (syncing / completed / failed). */
+  private statusBannerEl: HTMLElement | null = null;
+  /** True between clicking "Sync now" and `onSyncNow` settling (covers the pre-connect gap). */
+  private startingSync = false;
+  /** Running state seen by the previous poll, so a true→false transition refreshes the whole report. */
+  private wasRunning = false;
 
   constructor(
     app: App,
@@ -126,7 +139,53 @@ export class SyncStatusModal extends Modal {
   }
 
   onOpen(): void {
+    this.opened = true;
     this.render();
+    // Poll while open: a sync started from the ribbon, command, interval or another dialog should
+    // show live progress here, and a completion should refresh the report without reopening.
+    this.liveTimer = window.setInterval(() => this.pollLiveState(), 750);
+  }
+
+  onClose(): void {
+    this.opened = false;
+    if (this.liveTimer !== null) {
+      window.clearInterval(this.liveTimer);
+      this.liveTimer = null;
+    }
+    this.contentEl.empty();
+  }
+
+  /** Refresh the banner/button while running; do a full re-render once a run has finished. */
+  private pollLiveState(): void {
+    if (!this.opened) return;
+    const report = this.getReport();
+    const running = report.running || this.startingSync;
+    if (running) {
+      this.updateLiveState(report);
+    } else if (this.wasRunning) {
+      this.render(); // sync just finished → refresh summary, history, conflicts and errors
+    }
+    this.wasRunning = running;
+  }
+
+  /** Update the banner + Sync-now button in place (no full re-render, so scroll/filter stay put). */
+  private updateLiveState(report: SyncStatusReport = this.getReport()): void {
+    const running = report.running || this.startingSync;
+    if (this.syncButton) {
+      this.syncButton.setButtonText(running ? 'Syncing…' : 'Sync now');
+      this.syncButton.setDisabled(running);
+    }
+    this.statusBannerEl?.setText(this.describeLiveStatus(report));
+  }
+
+  private describeLiveStatus(report: SyncStatusReport): string {
+    if (report.running) {
+      const { processed, total } = report.progress;
+      return total > 0 ? `🔄 Sync in progress — ${processed}/${total}` : '🔄 Sync in progress…';
+    }
+    if (this.startingSync) return '🔄 Starting sync…';
+    if (!report.summary) return 'No sync has run yet.';
+    return formatSessionHeadline(report.summary);
   }
 
   /** Build (or rebuild) the dialog body from a freshly queried report. Safe to call repeatedly. */
@@ -135,18 +194,31 @@ export class SyncStatusModal extends Modal {
     contentEl.empty();
     this.setTitle('Sync status');
 
+    const report = this.getReport();
+
     // Top action row: run a manual sync, then re-render with the new session's report. Feature 059
     // adds a second button on the same row — a Mirror-from-remote entry point (only when the host
     // wired `onMirrorFromRemote`) — styled mod-warning as a destructive action. It delegates entirely
     // to the host's runRemoteMirror() (confirmation modal, Notice, exclusion guard live there), then
     // re-renders to reflect the mirrored state, mirroring the Sync now handler.
-    const topActions = new Setting(contentEl).addButton(btn => btn
-      .setButtonText('Sync now')
-      .setCta()
-      .onClick(async () => {
-        await this.onSyncNow();
-        this.render();
-      }));
+    const topActions = new Setting(contentEl).addButton(btn => {
+      this.syncButton = btn;
+      btn
+        .setButtonText('Sync now')
+        .setCta()
+        .onClick(async () => {
+          if (this.startingSync) return; // double-click guard: the click handler is async
+          this.startingSync = true;
+          // Immediate response — the connect phase can take a long time (timeouts + retries).
+          this.updateLiveState();
+          try {
+            await this.onSyncNow();
+          } finally {
+            this.startingSync = false;
+            if (this.opened) this.render();
+          }
+        });
+    });
     if (this.onMirrorFromRemote) {
       topActions.addButton(btn => btn
         .setButtonText('Mirror from remote')
@@ -159,7 +231,10 @@ export class SyncStatusModal extends Modal {
         }));
     }
 
-    const report = this.getReport();
+    // Prominent, unambiguous state line: syncing / completed / failed. The detailed counters and
+    // timestamps live below; this is the line that answers "did my sync finish?" at a glance.
+    this.statusBannerEl = contentEl.createEl('p', { cls: 'ncs-sync-status-banner' });
+    this.updateLiveState(report);
 
     // Status filter row: one checkbox per status. Toggling mutates the shared (session) selection
     // and re-renders, so every section below reflects the filter immediately.
@@ -170,14 +245,10 @@ export class SyncStatusModal extends Modal {
     if (s) {
       // 24h absolute clock (HH:mm, date-prefixed across midnight) — consistent with the per-run /
       // per-entry timestamps below; locale-dependent toLocaleString() (12h/AM-PM) is avoided (spec §13).
-      const when = formatClock24(s.startedAt, Date.now());
       contentEl.createEl('p', {
         cls: 'setting-item-description',
-        text: `Last sync: ${when}  ·  ↑ ${s.uploadedCount}  ↓ ${s.downloadedCount}  `
-          + `⟷ ${s.mergedCount}  ⚠️ ${s.conflictedCount}  ✗ ${s.errorCount}`,
+        text: formatSessionCounts(s, Date.now()),
       });
-    } else {
-      contentEl.createEl('p', { text: 'No sync has run yet in this session.', cls: 'setting-item-description' });
     }
 
     // Apply the status filter to every section.
@@ -253,13 +324,15 @@ export class SyncStatusModal extends Modal {
     for (const s of sessions) {
       const when = formatClock24(s.startedAt, now);
       const duration = s.completedAt
-        ? `${Math.round((s.completedAt - s.startedAt) / 1000)}s`
+        ? formatDuration(s.completedAt - s.startedAt)
         : 'in progress';
+      const verdict = sessionVerdict(s);
 
       const row = list.createDiv({ cls: 'ncs-status-row' });
       const summaryText = row.createDiv({ cls: 'ncs-history-line' });
       summaryText.createSpan({
-        text: `⏱ ${when} (${duration})  ·  ↑ ${s.uploadedCount}  ↓ ${s.downloadedCount}  `
+        text: `${verdict.icon} ${verdict.label}  ·  ⏱ ${when} (${duration})  ·  `
+          + `↑ ${s.uploadedCount}  ↓ ${s.downloadedCount}  `
           + `⟷ ${s.mergedCount}  ⚠️ ${s.conflictedCount}  ✗ ${s.errorCount}`,
       });
 
@@ -324,8 +397,7 @@ export class SyncStatusModal extends Modal {
           row.addClass('ncs-status-row-static');
         } else {
           row.addEventListener('click', () => {
-            void this.app.workspace.openLinkText(e.path, '', false);
-            this.close();
+            this.openVaultFile(e.path);
           });
         }
       }
@@ -386,8 +458,7 @@ export class SyncStatusModal extends Modal {
         });
       } else if (e.path) {
         row.addEventListener('click', () => {
-          void this.app.workspace.openLinkText(e.path, '', false);
-          this.close();
+          this.openVaultFile(e.path);
         });
       }
     }
@@ -477,8 +548,7 @@ export class SyncStatusModal extends Modal {
       const row = list.createDiv({ cls: 'ncs-status-row ncs-conflict-row' });
       const nameEl = row.createSpan({ text: path, cls: 'ncs-conflict-path' });
       nameEl.addEventListener('click', () => {
-        void this.app.workspace.openLinkText(path, '', false);
-        this.close();
+        this.openVaultFile(path);
       });
       if (!this.onForceResolve) continue;
 
@@ -515,13 +585,22 @@ export class SyncStatusModal extends Modal {
     for (const path of files) {
       const row = list.createDiv({ text: path, cls: 'ncs-status-row' });
       row.addEventListener('click', () => {
-        void this.app.workspace.openLinkText(path, '', false);
-        this.close();
+        this.openVaultFile(path);
       });
     }
   }
 
-  onClose(): void {
-    this.contentEl.empty();
+  /**
+   * Open a row's path only when it exists in this vault. A missing path must never reach
+   * `openLinkText`: Obsidian creates an empty note there, so clicking a failed download (e.g. a
+   * remote-only `.mp4`) used to leave a junk `name.mp4.md` behind.
+   */
+  private openVaultFile(path: string): void {
+    if (!this.app.vault.getAbstractFileByPath(path)) {
+      new Notice(`Not in this vault: ${path}`);
+      return;
+    }
+    void this.app.workspace.openLinkText(path, '', false);
+    this.close();
   }
 }

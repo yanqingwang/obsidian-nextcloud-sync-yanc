@@ -383,18 +383,26 @@ export class SyncEngine {
   async syncManual(opts: { manual?: boolean } = {}): Promise<void> {
     // Mobile has no status bar; sync state (progress + result) is surfaced via NoticeStatusBar,
     // which implements IStatusBar and is driven uniformly for every run. The two early-return
-    // guidance notices below still need an explicit mobile notice because those paths return
-    // before any syncing toast is created. Desktop keeps using the status bar (no popups).
+    // guidance notices below still need an explicit notice because those paths return before any
+    // syncing feedback is created. On desktop they are limited to MANUAL requests: periodic/startup
+    // calls can legitimately balk without bothering the user, but a click that did nothing used to
+    // look broken on desktop (no Notice, no progress change).
     void this.opts.logger?.log(`sync: start (manual=${opts.manual === true})`);
     // Prevent concurrent runs (avoid clashing with watch mode or scheduled sync).
     if (this.running) {
       void this.opts.logger?.log('sync: skipped — already running');
-      if (Platform.isMobile) new Notice('⏳ A sync is already in progress.');
+      if (Platform.isMobile || opts.manual === true) {
+        const { processed, total } = this.syncProgress;
+        const progress = total > 0 ? ` (${processed}/${total})` : '';
+        new Notice(`⏳ A sync is already in progress${progress}.`);
+      }
       return;
     }
     if (this.isBlockedByWifiOnly()) { // "Wi-Fi only" enabled and on cellular
       void this.opts.logger?.log('sync: skipped — Wi-Fi-only and on cellular');
-      if (Platform.isMobile) new Notice('Sync skipped — you are on cellular and Wi-Fi only sync is on.', 6000);
+      if (Platform.isMobile || opts.manual === true) {
+        new Notice('Sync skipped — you are on cellular and Wi-Fi only sync is on.', 6000);
+      }
       return;
     }
     // Set the balking flag synchronously (before any await) so a concurrent call still balks, then
@@ -427,6 +435,13 @@ export class SyncEngine {
 
     const cancelled = false;
     try {
+      // Show "syncing" BEFORE connecting. ensureClient() probes capabilities and lists the vault
+      // root, and each WebDAV request can eat a full timeout plus retries — so the status used to sit
+      // on the previous result for up to minutes after a manual click, which made the click look
+      // ignored on a slow/unreachable server.
+      this.syncProgress = { processed: 0, total: 0 };
+      this.opts.statusBar.setStatus('syncing');
+
       // Feature 053: connect INSIDE the guard. ensureClient() (client creation + capabilities probe)
       // can throw (network / auth / capabilities) or hang; if it ran outside this try, a failure would
       // skip the finally that clears `running`, stranding the engine as "sync in progress" forever
@@ -434,8 +449,6 @@ export class SyncEngine {
       // running", and a restart's startup sync re-triggers the same failure and re-strands it.
       void this.opts.logger?.log('sync: connecting (ensureClient)');
       await this.ensureClient();
-      this.syncProgress = { processed: 0, total: 0 };
-      this.opts.statusBar.setStatus('syncing');
 
       const isFirstSync = !this.opts.stateDB.getSyncToken() && this.opts.stateDB.getAllFiles().length === 0;
 
@@ -789,16 +802,22 @@ export class SyncEngine {
     retryFiles: string[];
     history: SyncHistoryEntry[];
     sessionHistory: SyncSessionSummary[];
+    running: boolean;
+    progress: { processed: number; total: number };
   } {
     const conflictedFiles = this.opts.stateDB.getAllFiles()
       .filter(f => f.isConflicted)
       .map(f => f.path);
     return {
-      summary: this.lastSummary,
+      // After a restart this.lastSummary is null. Fall back to the newest PERSISTED session so the
+      // dialog still shows the last run's outcome and errors instead of claiming nothing has run.
+      summary: this.lastSummary ?? this.opts.sessionHistoryStore?.getRecent()[0] ?? null,
       conflictedFiles,
       retryFiles: [...this.retryQueue],
       history: this.opts.historyStore?.recent() ?? [],
       sessionHistory: this.opts.sessionHistoryStore?.getRecent() ?? [],
+      running: this.running,
+      progress: { ...this.syncProgress },
     };
   }
 
@@ -1884,6 +1903,7 @@ export class SyncEngine {
   private isSystemExcluded(path: string): boolean {
     return isSystemExcludedPure(path, {
       excludedFolders: this.opts.settings?.excludedFolders ?? [],
+      excludedFiles: this.opts.settings?.excludedFiles ?? [],
       syncOnlyFolders: this.opts.settings?.syncOnlyFolders ?? [],
       excludedExtensions: this.opts.settings?.excludedExtensions ?? [],
       isUnderConfigDir: (p) => this.configSync.isUnderConfigDir(p),

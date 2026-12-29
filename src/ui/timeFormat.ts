@@ -22,3 +22,15 @@ export function formatClock24(at: number, now: number): string {
     d.getDate() === ref.getDate();
   return sameDay ? hhmm : `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hhmm}`;
 }
+
+/**
+ * Compact human duration for sync-session rows: `12s`, `3m 06s`, `49m 05s`.
+ * Rounds to the nearest second and never produces a negative value.
+ */
+export function formatDuration(ms: number): string {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}m ${pad2(seconds)}s`;
+}

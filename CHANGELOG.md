@@ -11,6 +11,46 @@ and folded into the next stable entry.
 
 > A Japanese translation is available at [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
+## [1.2.5] - 2026-12-29
+
+### Added
+- **Excluded files (YANC fork).** **Settings → Excluded folders → Add excluded file** now accepts
+  exact vault-relative file paths (e.g. `AGENTS.md` or `notes/scratch.md`). Unlike the folder list,
+  matching is exact — no prefix or glob — and neither side's existing copy is deleted. Adding a file
+  also drops its stale local tracking/conflict entry so an already-conflicted file (such as a
+  server-locked `AGENTS.md`) immediately stops counting as a conflict.
+
+### Fixed
+- **The status bar no longer looks stuck on "🟢" when a sync is slow (YANC fork).** Clicking
+  "Sync now" on a slow/unreachable server used to leave the bar on the previous result for up to
+  minutes: the engine only switched to "syncing" *after* the connection probe, and each WebDAV
+  request can burn a full timeout plus retries. The bar now switches to "🔄 Syncing…" the moment a
+  run starts, and the Sync status dialog shows the same live state.
+- **A manual "Sync now" click that could not start is no longer silent.** On desktop, a click while a
+  sync is already running (or on a cellular connection with "Wi-Fi only" on) now shows a notice,
+  with the current progress when known — previously the desktop showed nothing at all.
+- **The status bar now states the outcome explicitly** instead of a bare green dot: "✅ Up to date ·
+  09:12", "✅ Synced · 09:12", "🔴 1 error · 09:12", "🟡 2 conflicts · 09:12", "⚪ Nextcloud · never
+  synced" before the first sync. Errors outrank conflicts, and the tooltip spells out the result.
+- **The last known result survives a restart.** The bar is seeded from the newest persisted session,
+  so a restart no longer resets it to "never synced"; the Sync status dialog likewise falls back to
+  the newest persisted session instead of claiming "No sync has run yet".
+- **The Sync status dialog now answers "did it finish?" at a glance.** It has a prominent state
+  banner (🔄 Sync in progress — 12/150 / ✅ Last sync completed — Up to date / ❌ Last sync failed —
+  1 error), the "Sync now" button disables itself and reads "Syncing…" while a run is in flight, and
+  the dialog refreshes live while it is open (so a sync started from the ribbon or the interval
+  timer shows up here too). Session-history rows now lead with an outcome verdict (✅ Completed /
+  ⚠️ Finished with errors / ❌ Failed) and show durations like "3m 06s".
+- **Clicking a row for a file that is not in this vault no longer creates a junk note.** The dialog
+  used to hand the path straight to Obsidian's link opener, which creates an empty `name.md` when
+  the file is missing (e.g. a remote-only `.mp4` that failed to download). It now checks first and
+  shows a notice instead.
+- **A failure during lazy engine initialization is now reported.** `runSyncNow()`'s init path used
+  to reject silently for fire-and-forget callers (ribbon/command); it now shows a notice.
+
+### Changed
+- **Session durations are readable.** The dialog used to print "186s"; it now prints "3m 06s".
+
 ## [1.2.4] - 2026-11-01
 
 ### Fixed

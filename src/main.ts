@@ -20,6 +20,8 @@ import { hostToken, LogPlatform } from './util/hostToken';
 import { migrateConfigSyncCategories, migrateBookmarksToConfigSync, migrateStartupToggleToDelay, migrateConflictSettingsToStrategies, migrateFrontmatterScalarPolicyToStrategy, migrateMarkdownAutoMergeType, pruneObsoleteSettings, resetDebugIdentityFields, applyMobileFirstRunDefaults, isWatchModeActive } from './util/settingsMigration';
 import { debugLogPath, isActiveOwnLog } from './util/logPaths';
 import { autoNetworkConcurrency } from './util/platformDefaults';
+import { normalizeExcludedFile } from './util/excludedFiles';
+import type { StateDB } from './data/StateDB';
 
 // 1.13.0+ renders the declarative settings definitions; older engines (HarmonyOS ports ship 1.12)
 // use the SettingTab display() fallback, so the plugin only needs the 1.11.4 floor of the
@@ -56,6 +58,8 @@ export default class ObsidianNextcloudsync extends Plugin {
   baseStore?: MergeBaseStore;
   /** Clean-side snapshot store (feature 044); flushed on unload so a debounced write is not lost. */
   cleanSideStore?: import('./data/CleanSideStore').CleanSideStore;
+  /** Tracking index (StateDB); used to clear conflict state when a file is newly excluded. */
+  private stateDB?: StateDB;
   /** Diagnostic file logger: writes this device's single log file while logging is enabled. */
   logger!: FileLogger;
   /**
@@ -279,7 +283,14 @@ export default class ObsidianNextcloudsync extends Plugin {
     void this.logger.log('sync: "Sync now" clicked');
     // Initialize lazily if credentials were entered after startup (e.g. first-time setup).
     if (!this.syncEngine && this.settings.serverUrl && this.settings.username) {
-      await this.initSyncEngine();
+      try {
+        await this.initSyncEngine();
+      } catch (err) {
+        // A manual click must never fail silently (the ribbon/command callers fire-and-forget).
+        void this.logger.log(`sync: engine init failed — ${(err as Error).message}`, 'error');
+        new Notice(`❌ Could not start sync: ${(err as Error).message}`, 6000);
+        return;
+      }
     }
     if (!this.syncEngine) {
       void this.logger.log('sync: aborted — server settings incomplete');
@@ -560,6 +571,9 @@ export default class ObsidianNextcloudsync extends Plugin {
   async loadSettings(): Promise<void> {
     const saved = (await this.loadData() ?? {}) as Partial<DavSyncSettings>;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+    this.savedExcludedFiles = new Set(
+      (this.settings.excludedFiles ?? []).map(normalizeExcludedFile).filter((p): p is string => p !== null),
+    );
 
     // Start from the two-key defaults, then fold any persisted configSync into the new model:
     // migrateConfigSyncCategories collapses the old five-key shape into {bookmarks, others}
@@ -610,6 +624,42 @@ export default class ObsidianNextcloudsync extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+    // Newly excluded files: stop tracking them so a persisted conflict/error cannot linger in the
+    // status bar. SettingTab calls saveSettings() after each add/remove, so diffing against the
+    // last saved list keeps this to the exact paths just added (no work on unrelated saves).
+    const current = new Set(
+      (this.settings.excludedFiles ?? []).map(normalizeExcludedFile).filter((p): p is string => p !== null),
+    );
+    const added = [...current].filter((p) => !this.savedExcludedFiles.has(p));
+    this.savedExcludedFiles = current;
+    if (added.length > 0) await this.forgetExcludedFiles(added);
+  }
+
+  /** Last persisted excludedFiles, so saveSettings() can detect newly added entries. */
+  private savedExcludedFiles = new Set<string>();
+
+  /**
+   * Stop tracking a newly excluded file so a stale conflict/error row cannot keep showing up in the
+   * status bar. Only the plugin's local index is touched — neither the local file nor the server copy
+   * is deleted, and the next time the file is un-excluded it is treated as a fresh sync candidate.
+   */
+  async forgetExcludedFiles(paths: readonly string[]): Promise<void> {
+    const db = this.stateDB;
+    if (!db) return;
+    let changed = false;
+    for (const raw of paths) {
+      const path = normalizeExcludedFile(raw);
+      if (!path || !db.getFile(path)) continue;
+      db.deleteFile(path);
+      this.baseStore?.delete(path);
+      this.cleanSideStore?.delete(path);
+      changed = true;
+    }
+    if (changed) {
+      await db.save();
+      await this.baseStore?.save();
+      await this.cleanSideStore?.save();
+    }
   }
 
   /**
@@ -648,6 +698,7 @@ export default class ObsidianNextcloudsync extends Plugin {
     const pluginDir = `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
     const stateDB = new StateDB(this.app.vault.adapter, pluginDir, this.settings.deviceId);
     await stateDB.load();
+    this.stateDB = stateDB;
     // Feature 038: last-synced bodies (merge base) for true 3-way conflict merges. Separate file.
     const baseStore = new MergeBaseStore(this.app.vault.adapter, pluginDir, this.settings.deviceId);
     await baseStore.load();
@@ -673,9 +724,17 @@ export default class ObsidianNextcloudsync extends Plugin {
     // The raw element is kept on `this.statusBarEl` (G7-1) so a later re-init can remove it instead
     // of leaking a second status-bar item into the DOM alongside this one.
     let statusBarEl: HTMLElement | undefined;
-    const statusBar = Platform.isMobile
-      ? new NoticeStatusBar()
-      : new StatusBarItem(statusBarEl = this.addStatusBarItem(), () => this.openSyncStatus());
+    let statusBar: import('./ui/StatusBarItem').IStatusBar;
+    if (Platform.isMobile) {
+      statusBar = new NoticeStatusBar();
+    } else {
+      const bar = new StatusBarItem(statusBarEl = this.addStatusBarItem(), () => this.openSyncStatus());
+      // Seed the bar from the newest persisted session so a restart shows the last known outcome
+      // (e.g. "❌ 1 error · 12-28 21:49") instead of a neutral "never synced" label.
+      const lastSession = sessionHistoryStore.getRecent()[0];
+      if (lastSession) bar.restoreSession(lastSession, stateDB.countConflicted());
+      statusBar = bar;
+    }
     this.statusBarEl = statusBarEl;
     const password = loadAppPassword(this.app, this.settings.passwordSecretId);
     const webdavFactory = new WebDAVFactory(this.app, this.settings, password, (m) => void this.logger.log(`net: ${m}`));

@@ -50,7 +50,22 @@ This plugin is still young and some behaviour can be rough around the edges. **P
 
 ---
 
-### What's new (1.2.4)
+### What's new (1.2.5)
+
+- **The status bar now says what happened.** Instead of a bare green dot it shows an explicit
+  outcome with a timestamp: `✅ Up to date · 09:12`, `✅ Synced · 09:12`, `🔴 1 error · 09:12`,
+  `🟡 2 conflicts · 09:12`, and `⚪ Nextcloud · never synced` before the first sync. The last known
+  result is restored after a restart.
+- **A slow sync is visible immediately.** The bar switches to `🔄 Syncing…` the moment a run starts
+  (not only after the connection probe), and a manual click that cannot start — because a sync is
+  already running, or "Wi-Fi only" blocks it — now shows a notice with the current progress.
+- **The Sync status dialog answers "did it finish?" at a glance.** It has a state banner
+  (`🔄 Sync in progress — 12/150`, `✅ Last sync completed — Up to date`, `❌ Last sync failed — 1
+  error`), a self-disabling "Sync now" button while running, live refresh while open, and session
+  history rows that lead with ✅ Completed / ⚠️ Finished with errors / ❌ Failed.
+- **Clicking a row for a file that is not in this vault no longer creates a junk note.**
+
+### What's new in 1.2.4
 
 - **Fixed: the settings tab was empty on Obsidian builds older than 1.13** (HarmonyOS ports such as OHSidian ship the 1.12 engine). A `display()` fallback now renders the same rows the declarative API renders, so every setting — including **Lazy attachment sync** — is visible and editable again; the required Obsidian version drops back to **1.11.4**. On Obsidian 1.13+ nothing changes.
 
@@ -99,6 +114,7 @@ If you point it at a non-Nextcloud WebDAV server, it automatically disables the 
 - **Trashbin deletes** — remote deletions use the Nextcloud trashbin (recoverable). When a deletion is applied to your local Vault, it follows **your Obsidian "Deleted files" setting** (system trash / move to `.trash` / permanently delete) rather than forcing one behavior; folders and files outside the Vault's tracked notes (e.g. config-folder files) are handled too.
 - **Per-Vault configuration** — each Vault can target a different Nextcloud server / account without state bleeding between them.
 - **Excluded folders** — register Vault-relative folders that are never synced (neither uploaded nor downloaded, and never created on the server). Useful for version-control or tooling folders such as `.git`, and for large media you keep device-local. Matching is a folder-prefix match at a folder boundary, so `Attachments` excludes `Attachments/` and everything under it but not `Attachments-old`. Add or remove entries under **Settings → Excluded folders** (type a path or use the folder picker). Dotfolders (`.git`, the config-folder `plugins/`, the plugin's own state) are already excluded automatically; this list is an additive layer on top.
+- **Excluded files** — register exact Vault-relative file paths (e.g. `AGENTS.md`, `notes/scratch.md`) that are never synced, under **Settings → Excluded folders → Add excluded file**. Unlike the folder list, matching is exact (no prefix or glob), so `AGENTS.md` excludes only that root file, not `other/AGENTS.md` or `AGENTS.md.bak`. Existing copies on either side are left in place — excluding a file stops syncing it, it never deletes it. Adding a file also clears its stale conflict/tracking entry locally.
 - **File type exclusions** — a comma-separated list such as `js, exe, *.dmg` keeps matching files out of the sync in both directions (case-insensitive suffix match). Optionally, *Delete excluded types from server* also removes them from the server so they stop accumulating; local copies are never touched.
 - **Sync only folders** — the opposite of Excluded folders: when the whitelist is non-empty, only files under those folders are synced. Empty (the default) syncs the whole vault.
 - **Lazy attachment sync** — files in the configured attachment folders are indexed but not downloaded until a note that embeds them is opened, so a small vault can reference a large remote attachment collection. New or edited local attachments are still uploaded.

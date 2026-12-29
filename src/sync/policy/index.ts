@@ -15,6 +15,7 @@
 import { FileState } from '../../types';
 import { SIGNATURE_SAFETY_WINDOW_MS } from '../../util/limits';
 import { isUnderExcludedFolder, HARD_EXCLUDED_FOLDERS, isHiddenFile, isUnderDotFolder, isUnderscoreFile, isUnderUnderscoreFolder } from '../../util/excludedFolders';
+import { isExcludedFile } from '../../util/excludedFiles';
 import { isExcludedExtension } from '../../util/excludedExtensions';
 import { isSyncTmpPath } from '../../data/LocalAdapter';
 import { DIR_BREAKER_REPORT_FILENAME, FILE_BREAKER_REPORT_FILENAME } from '../../ui/breakerReport';
@@ -94,6 +95,11 @@ export interface SystemExclusionContext {
   /** The user's excluded-folder list (feature 027). */
   excludedFolders: readonly string[];
   /**
+   * (YANC fork) Exact vault-relative FILE paths never synced. Optional: callers built from pre-fork
+   * settings omit it, and an absent list must exclude nothing.
+   */
+  excludedFiles?: readonly string[];
+  /**
    * (YANC fork) When non-empty, only folders under these paths are synced — the inverse of
    * {@link excludedFolders}. Empty ⇒ sync the whole vault. Applied after hard/user exclusions and
    * only to ordinary vault files (config-folder paths are handled separately below).
@@ -150,6 +156,9 @@ export function isSystemExcluded(path: string, ctx: SystemExclusionContext): boo
   // path before the config-folder logic so it covers ordinary vault files too. This is an
   // additive layer on top of the hard exclusions above — those always take precedence.
   if (isUnderExcludedFolder(path, ctx.excludedFolders)) return true;
+  // (YANC fork) User-managed single-file exclusion: exact vault-relative path match. Same additive
+  // layer as the folder list, but for one file (e.g. AGENTS.md) rather than a subtree.
+  if (isExcludedFile(path, ctx.excludedFiles)) return true;
   // (YANC fork) User-managed extension filter: "never sync *.js". Basename suffix match,
   // case-insensitive, applied to every path before the config-folder logic so it can also drop
   // config files (e.g. `json`). Files already present on either side are NOT deleted — the

@@ -34,6 +34,8 @@ function makeReport(): SyncStatusReport {
       hist('e.md', 'error'),
     ],
     sessionHistory: [],
+    running: false,
+    progress: { processed: 0, total: 0 },
   };
 }
 

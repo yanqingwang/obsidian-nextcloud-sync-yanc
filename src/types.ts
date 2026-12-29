@@ -167,6 +167,12 @@ export interface DavSyncSettings {
    */
   excludedFolders: string[];
   /**
+   * Vault-relative FILE paths that are never synced (YANC fork), matched by exact path. Entries are
+   * normalized (no leading slash, "/"-separated, no glob). Existing copies on either side are left
+   * in place — excluding a file stops syncing it, it never deletes it. Empty by default.
+   */
+  excludedFiles: string[];
+  /**
    * Vault-relative folder paths that are the ONLY ones synced (YANC fork). Empty = sync the whole
    * vault (default). When non-empty, only files under these folders are synced in either direction;
    * everything else is treated as excluded. Folder-prefix match at a folder boundary. Hard
@@ -298,6 +304,8 @@ export const DEFAULT_SETTINGS: DavSyncSettings = {
   autoMergeFileStrategy: 'merge',
   otherFileStrategy: 'latest-mtime',
   excludedFolders: [],
+  // YANC fork: exact vault-relative file paths that are never synced (empty out of the box).
+  excludedFiles: [],
   // YANC fork: empty = sync the whole vault; non-empty restricts sync to those folders only.
   syncOnlyFolders: [],
   // YANC fork: extension filter is opt-in and empty out of the box (sync everything).

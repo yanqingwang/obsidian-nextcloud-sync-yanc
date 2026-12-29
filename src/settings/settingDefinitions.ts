@@ -72,6 +72,8 @@ export interface SettingDefinitionsHost {
   testConnection(): unknown;
   addExcludedFolder(path: string): unknown;
   removeExcludedFolder(path: string): unknown;
+  addExcludedFile(path: string): unknown;
+  removeExcludedFile(path: string): unknown;
   addSyncOnlyFolder(path: string): unknown;
   removeSyncOnlyFolder(path: string): unknown;
   addLazyAttachmentFolder(spec: string): unknown;
@@ -91,6 +93,8 @@ export interface SettingDefinitionsHost {
   renderExtensionList(setting: Setting): unknown;
   /** Draws the folder picker that appends to the excluded list. */
   renderAddExcludedFolder(setting: Setting): unknown;
+  /** Draws the text field that appends an exact file path to the excluded-files list. */
+  renderAddExcludedFile(setting: Setting): unknown;
   /** Draws the folder picker that appends to the sync-only whitelist. */
   renderAddSyncOnlyFolder(setting: Setting): unknown;
   /** Draws the text field that appends a lazy-attachment folder spec to the list. */
@@ -149,6 +153,7 @@ export const RENDER_ONLY_ROWS = {
     'networkConcurrency',
     'maxFileSizeMB',
     'excludedFolders',         // list plus an add row with its own folder picker
+    'excludedFiles',           // list plus an add row (exact file path)
     'syncOnlyFolders',         // list plus an add row with its own folder picker
     'lazyAttachmentFolders',   // list of specs plus an add row (render-only)
     'excludedExtensions',      // comma-separated field; needs a parse/format round-trip
@@ -168,9 +173,9 @@ const CONFLICT_STRATEGY_OPTIONS = {
  *
  * Called on every render (obsidian.d.ts:6577-6583), which is what lets the row set be dynamic:
  * one row per excluded folder, and two config-category rows only while the master toggle is on.
- * The count is therefore `31 + excludedFolders.length + (syncConfigFolder ? 2 : 0)` — not a
- * constant, a fact that three separate attempts to count the old implementation got wrong.
- * (31 = 27 upstream + Test connection + 2 YANC toggles + Excluded file types.)
+ * The count is therefore `32 + excludedFolders.length + excludedFiles.length + (syncConfigFolder ? 2 : 0)`
+ * — not a constant, a fact that three separate attempts to count the old implementation got wrong.
+ * (32 = 27 upstream + Test connection + 2 YANC toggles + Excluded file types + "Add excluded file".)
  */
 export function buildSettingDefinitions(host: SettingDefinitionsHost): SettingDefinitionItem[] {
   return [
@@ -516,6 +521,26 @@ function excludedFoldersGroup(host: SettingDefinitionsHost): SettingDefinitionGr
     desc: 'Choose a vault folder to stop syncing. Start typing to pick from matching folders. The path is added to the list above.',
     aliases: ['ignore', 'exclude', 'skip', 'add folder'],
     render: (setting: Setting) => host.renderAddExcludedFolder(setting),
+  } as SettingGroupItem);
+
+  // ── Excluded files (exact paths) ─────────────────────────────────────────
+  // A separate list from excludedFolders: that one is a folder-prefix match and reads as a folder,
+  // while this is one exact vault-relative file (e.g. AGENTS.md). Kept inside the same section so
+  // both live where users look for "what do I not sync".
+  const files = host.settings.excludedFiles ?? [];
+  for (const file of files) {
+    items.push({
+      name: file,
+      desc: 'Excluded from syncing (exact file path).',
+      searchable: false,
+      action: () => { void host.removeExcludedFile(file); },
+    });
+  }
+  items.push({
+    name: 'Add excluded file',
+    desc: 'Vault-relative path of a single file to stop syncing, e.g. AGENTS.md or notes/scratch.md. Exact path, no glob. Existing copies on either side are left in place — excluding a file never deletes it.',
+    aliases: ['ignore', 'exclude', 'skip', 'add file', 'single file'],
+    render: (setting: Setting) => host.renderAddExcludedFile(setting),
   } as SettingGroupItem);
   return group('Excluded folders', items);
 }

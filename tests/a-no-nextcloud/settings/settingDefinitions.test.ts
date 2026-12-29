@@ -72,7 +72,7 @@ const BASELINE: { heading: string | null; rows: string[] }[] = [
     ],
   },
   // YANC fork adds the two hidden-content toggles (baseline extends upstream's here on purpose).
-  { heading: 'Excluded folders', rows: ['Excluded folders', 'Exclude hidden files', 'Exclude dotfolders', 'Exclude underscore files', 'Exclude underscore folders', 'Add excluded folder'] },
+  { heading: 'Excluded folders', rows: ['Excluded folders', 'Exclude hidden files', 'Exclude dotfolders', 'Exclude underscore files', 'Exclude underscore folders', 'Add excluded folder', 'Add excluded file'] },
   // YANC fork: extension filter (e.g. "never sync *.js"), a fork-only section.
   // YANC fork 1.1.8: inverse whitelist — only these folders sync (sits between the two
   // exclusion sections in the rendered tab).
@@ -87,7 +87,7 @@ const BASELINE: { heading: string | null; rows: string[] }[] = [
   { heading: 'Maintenance', rows: ['Reset vault index', 'Mirror from remote', 'Last session summary'] },
 ];
 
-const STATIC_ROW_COUNT = BASELINE.reduce((n, s) => n + s.rows.length, 0); // 39 (27 upstream + "Test connection" + 2 YANC toggles + Excluded file types + 2 underscore + purge toggle + 2 sync-only + 3 lazy attachment)
+const STATIC_ROW_COUNT = BASELINE.reduce((n, s) => n + s.rows.length, 0); // 40 (27 upstream + "Test connection" + 2 YANC toggles + Excluded file types + 2 underscore + purge toggle + 2 sync-only + 3 lazy attachment + "Add excluded file")
 
 function makeHost(over: Partial<SettingDefinitionsHost> = {}): SettingDefinitionsHost {
   return {
@@ -107,6 +107,8 @@ function makeHost(over: Partial<SettingDefinitionsHost> = {}): SettingDefinition
     pendingLoginUrl: () => null,
     addExcludedFolder: () => undefined,
     removeExcludedFolder: () => undefined,
+    addExcludedFile: () => undefined,
+    removeExcludedFile: () => undefined,
     addSyncOnlyFolder: () => undefined,
     removeSyncOnlyFolder: () => undefined,
     addLazyAttachmentFolder: () => undefined,
@@ -118,6 +120,7 @@ function makeHost(over: Partial<SettingDefinitionsHost> = {}): SettingDefinition
     renderNotice: () => undefined,
     renderExtensionList: () => undefined,
     renderAddExcludedFolder: () => undefined,
+    renderAddExcludedFile: () => undefined,
     renderAddSyncOnlyFolder: () => undefined,
     renderAddLazyAttachmentFolder: () => undefined,
     renderExcludedExtensions: () => undefined,

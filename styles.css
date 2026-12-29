@@ -118,6 +118,13 @@
 }
 
 /* ── Sync status dialog (status-bar click) ───────────────────────────────── */
+/* Prominent one-line state banner (syncing / completed / failed) at the top of the dialog. */
+.ncs-sync-status-banner {
+  margin: 10px 0 4px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
 .ncs-status-list {
   max-height: 50vh;
   overflow: auto;

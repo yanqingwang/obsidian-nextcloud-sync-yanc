@@ -9,6 +9,7 @@ import { LoginUrlModal } from '../ui/LoginUrlModal';
 import { checkReachability, checkWebdavBase, basicAuthHeader } from '../network/ConnectionTester';
 import { verifyAppPassword, AppPasswordRejectedError } from '../auth/verifyCredentials';
 import { normalizeExcludedFolder } from '../util/excludedFolders';
+import { normalizeExcludedFile } from '../util/excludedFiles';
 import { parseExcludedExtensions, formatExcludedExtensions } from '../util/excludedExtensions';
 import { normalizeNumericInput } from '../util/numericInput';
 import {
@@ -238,6 +239,23 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
     this.refreshSettings();
   }
 
+  async addExcludedFile(raw: string): Promise<void> {
+    const norm = normalizeExcludedFile(raw);
+    if (!norm) { new Notice('Enter a vault-relative file path, e.g. AGENTS.md'); return; }
+    const list = this.plugin.settings.excludedFiles ?? [];
+    if (list.includes(norm)) { new Notice(`"${norm}" is already excluded.`); return; }
+    this.plugin.settings.excludedFiles = [...list, norm];
+    await this.plugin.saveSettings();
+    this.refreshSettings();
+  }
+
+  async removeExcludedFile(file: string): Promise<void> {
+    this.plugin.settings.excludedFiles =
+      (this.plugin.settings.excludedFiles ?? []).filter((f) => f !== file);
+    await this.plugin.saveSettings();
+    this.refreshSettings();
+  }
+
   async addSyncOnlyFolder(raw: string): Promise<void> {
     const norm = normalizeExcludedFolder(raw);
     if (!norm) { new Notice('Enter a folder path inside the vault.'); return; }
@@ -384,6 +402,18 @@ export class NextcloudSyncSettingTab extends PluginSettingTab implements Setting
       .setButtonText('Add')
       .setCta()
       .onClick(() => { void this.addExcludedFolder(input?.getValue() ?? ''); }));
+  }
+
+  renderAddExcludedFile(setting: Setting): void {
+    let input: TextComponent | null = null;
+    setting.addText((text) => {
+      input = text;
+      text.setPlaceholder('Example: AGENTS.md');
+    });
+    setting.addButton((btn) => btn
+      .setButtonText('Add')
+      .setCta()
+      .onClick(() => { void this.addExcludedFile(input?.getValue() ?? ''); }));
   }
 
   renderAddSyncOnlyFolder(setting: Setting): void {

@@ -82,6 +82,26 @@ describe('isSystemExcluded — the user\'s excluded folders', () => {
   });
 });
 
+describe('isSystemExcluded — the YANC single-file exclusion', () => {
+  it('excludes an exact file path and only that path', () => {
+    const c = ctx({ excludedFiles: ['AGENTS.md'] });
+    expect(isSystemExcluded('AGENTS.md', c)).toBe(true);
+    // Not a folder prefix: a same-named file elsewhere, and a sibling with the same prefix, stay.
+    expect(isSystemExcluded('other/AGENTS.md', c)).toBe(false);
+    expect(isSystemExcluded('AGENTS.md.bak', c)).toBe(false);
+  });
+
+  it('excludes a nested file path without touching its folder', () => {
+    const c = ctx({ excludedFiles: ['notes/scratch.md'] });
+    expect(isSystemExcluded('notes/scratch.md', c)).toBe(true);
+    expect(isSystemExcluded('notes/keep.md', c)).toBe(false);
+  });
+
+  it('excludes nothing when the field is absent — pre-fork data.json still loads', () => {
+    expect(isSystemExcluded('AGENTS.md', ctx({ excludedFiles: undefined }))).toBe(false);
+  });
+});
+
 describe('isSystemExcluded — the YANC extension filter', () => {
   it('excludes matching extensions anywhere in the vault', () => {
     const c = ctx({ excludedExtensions: ['js', 'exe'] });
